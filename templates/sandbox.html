@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HIS升级沙盘推演</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+#app { display: flex; height: 100vh; }
+#left-panel {
+  width: 320px;
+  background: #1e293b;
+  border-right: 1px solid #334155;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#fault-panel {
+  background: #1e293b;
+  border-top: 1px solid #334155;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.fault-module-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #7f1d1d;
+  border: 1px solid #ef4444;
+  color: #fca5a5;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  margin: 3px;
+  cursor: default;
+}
+.fault-module-tag .remove-btn {
+  background: none;
+  border: none;
+  color: #fca5a5;
+  cursor: pointer;
+  font-size: 0.8rem;
+  line-height: 1;
+  padding: 0;
+  margin-left: 2px;
+}
+.fault-module-tag .remove-btn:hover { color: #fff; }
+.fault-empty { font-size: 0.7rem; color: #475569; padding: 6px 8px; }
+#right-panel { flex: 1; position: relative; overflow: hidden; }
+.panel-header {
+  padding: 16px;
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#graph-container { width: 100%; height: calc(100vh - 52px); }
+#module-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.module-card {
+  background: #334155;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border-left: 3px solid transparent;
+}
+.module-card:hover { background: #475569; }
+.module-card.selected { background: #1e40af; border-left-color: #3b82f6; }
+.module-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.module-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.module-name { font-weight: 500; font-size: 0.875rem; }
+.module-id { font-size: 0.75rem; color: #94a3b8; font-family: monospace; }
+.module-meta { display: flex; gap: 12px; font-size: 0.75rem; color: #64748b; margin-top: 4px; }
+.module-meta span { display: flex; align-items: center; gap: 3px; }
+#info-panel {
+  background: #1e293b;
+  border-top: 1px solid #334155;
+  padding: 12px 16px;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  min-height: 52px;
+}
+#info-panel strong { color: #e2e8f0; }
+#detail-popup {
+  position: fixed;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 16px;
+  min-width: 220px;
+  display: none;
+  z-index: 1000;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+#detail-popup h3 { font-size: 1rem; margin-bottom: 8px; color: #f1f5f9; }
+#detail-popup .detail-row { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 4px 0; border-bottom: 1px solid #334155; }
+#detail-popup .detail-row:last-child { border-bottom: none; }
+#detail-popup .detail-label { color: #94a3b8; }
+#detail-popup .detail-value { font-weight: 500; }
+#detail-popup .close-btn { position: absolute; top: 8px; right: 8px; background: none; border: none; color: #64748b; cursor: pointer; font-size: 1.2rem; line-height: 1; }
+#detail-popup .close-btn:hover { color: #e2e8f0; }
+#legend-panel {
+  background: #0f172a;
+  border-top: 1px solid #334155;
+  padding: 10px 16px;
+  display: flex;
+  gap: 16px;
+  font-size: 0.75rem;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; color: #94a3b8; }
+.legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+#toolbar {
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  padding: 8px 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.toolbar-btn {
+  background: #334155;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.toolbar-btn:hover { background: #475569; }
+.toolbar-btn.primary { background: #1e40af; border-color: #3b82f6; }
+.toolbar-btn.primary:hover { background: #1e3a8a; }
+#status { font-size: 0.75rem; color: #64748b; margin-left: auto; }
+svg { width: 100%; height: 100%; }
+.node circle { stroke-width: 2px; cursor: pointer; }
+.node text { font-size: 11px; fill: #e2e8f0; pointer-events: none; text-anchor: middle; }
+.link { stroke: #475569; stroke-width: 1.5px; fill: none; }
+.link-arrow { fill: #475569; }
+.selected-node circle { stroke-width: 3px !important; }
+/* 上线顺序面板 */
+#order-panel {
+  background: #1e293b;
+  border-top: 1px solid #334155;
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow: hidden;
+}
+#order-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px;
+}
+.order-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #334155;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  cursor: grab;
+  border-left: 3px solid transparent;
+  transition: background 0.15s;
+  user-select: none;
+}
+.order-item:hover { background: #475569; }
+.order-item.dragging { opacity: 0.5; background: #1e40af; }
+.order-item.drag-over { border-left-color: #3b82f6; background: #1e3a8a; }
+.order-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.order-rank.gold { background: #eab308; color: #1e293b; }
+.order-rank.silver { background: #94a3b8; color: #1e293b; }
+.order-rank.bronze { background: #b45309; color: #fff; }
+.order-name { flex: 1; font-size: 0.8rem; font-weight: 500; }
+.order-score { font-size: 0.7rem; color: #94a3b8; margin-right: 4px; }
+.order-badge {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.order-badge.can-gray { background: #22c55e; color: #1e293b; }
+.order-badge.must-full { background: #ef4444; color: #fff; }
+.order-badge.risky { background: #eab308; color: #1e293b; }
+.order-empty { font-size: 0.75rem; color: #475569; padding: 8px; text-align: center; }
+/* 热力图面板 */
+#heatmap-panel {
+  background: #0f172a;
+  border-top: 1px solid #334155;
+  padding: 8px 12px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+#heatmap-panel .panel-header {
+  padding: 8px 0;
+  font-size: 0.75rem;
+  background: transparent;
+  border-bottom: 1px solid #334155;
+  margin-bottom: 8px;
+}
+.heatmap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.75rem;
+}
+.heatmap-name { width: 80px; flex-shrink: 0; font-weight: 500; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heatmap-bar-wrap { flex: 1; height: 8px; background: #334155; border-radius: 4px; overflow: hidden; }
+.heatmap-bar { height: 100%; border-radius: 4px; transition: width 0.3s; }
+.heatmap-radius { width: 30px; text-align: right; font-size: 0.7rem; color: #94a3b8; }
+.heatmap-suggestion { width: 90px; font-size: 0.7rem; color: #94a3b8; text-align: right; }
+/* 打印友好样式 */
+@media print {
+  body { background: #fff; color: #000; overflow: visible; }
+  #app { display: block; height: auto; }
+  #left-panel { display: none; }
+  #right-panel { overflow: visible; }
+  #toolbar { display: none; }
+  #graph-container { height: 400px; page-break-after: always; }
+  #report-content { padding: 20px; }
+  .print-header { font-size: 1.5rem; font-weight: bold; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+  .print-section { margin-bottom: 24px; page-break-inside: avoid; }
+  .print-section h3 { font-size: 1.1rem; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
+  .print-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  .print-table th, .print-table td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; font-size: 0.85rem; }
+  .print-table th { background: #f0f0f0; }
+  .print-footer { font-size: 0.75rem; color: #666; border-top: 1px solid #ccc; padding-top: 10px; margin-top: 20px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left-panel">
+    <div class="panel-header">HIS模块</div>
+    <div id="module-list"></div>
+    <div id="legend-panel">
+      <div class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span>低风险</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#eab308;"></span>中风险</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#ef4444;"></span>高风险</div>
+    </div>
+    <div class="panel-header" style="border-top:1px solid #334155;font-size:0.75rem;">故障模块</div>
+    <div id="fault-panel">
+      <div class="fault-empty">拖拽节点标记故障 / 点击×撤销</div>
+    </div>
+    <div class="panel-header" style="border-top:1px solid #334155;font-size:0.75rem;">上线顺序（拖拽排序）</div>
+    <div id="order-list">
+      <div class="order-empty">加载模块后拖拽排序</div>
+    </div>
+    <div id="heatmap-panel">
+      <div class="panel-header">热力图</div>
+      <div id="heatmap-content"><div class="order-empty">加载后显示</div></div>
+    </div>
+  </div>
+  <div id="right-panel">
+    <div id="toolbar">
+      <button class="toolbar-btn primary" onclick="loadGraph()">重新加载</button>
+      <button class="toolbar-btn" onclick="resetView()">重置视图</button>
+      <button class="toolbar-btn" onclick="toggleLabels()">切换标签</button>
+      <button class="toolbar-btn" onclick="exportHTMLReport()">导出HTML报告</button>
+      <button class="toolbar-btn" onclick="exportJSON()">导出JSON</button>
+      <span id="status">就绪</span>
+    </div>
+    <div id="graph-container"></div>
+  </div>
+</div>
+<div id="detail-popup">
+  <button class="close-btn" onclick="closePopup()">&times;</button>
+  <h3 id="popup-title">模块详情</h3>
+  <div class="detail-row"><span class="detail-label">模块ID</span><span class="detail-value" id="popup-id">-</span></div>
+  <div class="detail-row"><span class="detail-label">模块名称</span><span class="detail-value" id="popup-name">-</span></div>
+  <div class="detail-row"><span class="detail-label">类别</span><span class="detail-value" id="popup-category">-</span></div>
+  <div class="detail-row"><span class="detail-label">影响半径</span><span class="detail-value" id="popup-radius">-</span></div>
+  <div class="detail-row"><span class="detail-label">风险等级</span><span class="detail-value" id="popup-risk">-</span></div>
+  <div class="detail-row"><span class="detail-label">上线建议</span><span class="detail-value" id="popup-suggestion">-</span></div>
+</div>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+const COLOR_MAP = { green: "#22c55e", yellow: "#eab308", red: "#ef4444" };
+const RISK_TEXT = { green: "低风险", yellow: "中风险", red: "高风险" };
+const SUGGESTION_MAP = {
+  green: "可灰度发布",
+  yellow: "建议业务低峰期上线",
+  red: "必须全量评估"
+};
+
+let graphData = null;
+let simulation = null;
+let svg, container, link, node, labelG;
+let showLabels = true;
+let selectedModuleId = null;
+let moduleImpactCache = {};
+let faultModules = new Set();
+
+function getColor(radius) {
+  if (radius <= 1) return "green";
+  if (radius <= 3) return "yellow";
+  return "red";
+}
+
+async function loadGraph() {
+  document.getElementById("status").textContent = "加载中...";
+  try {
+    const resp = await fetch("../data/sample_module_graph.json");
+    if (!resp.ok) throw new Error("加载失败");
+    graphData = await resp.json();
+    await fetchImpactData();
+    renderGraph();
+    renderModuleList();
+    document.getElementById("status").textContent = `已加载 ${graphData.modules.length} 个模块`;
+  } catch (e) {
+    document.getElementById("status").textContent = "加载失败: " + e.message;
+  }
+}
+
+async function fetchImpactData() {
+  if (!graphData) return;
+  await fetchImpactForAllModules();
+}
+
+async function fetchImpactForAllModules() {
+  if (!graphData) return;
+  try {
+    const modules = graphData.modules;
+    const deps = graphData.dependencies.map(d => ({ from: d.from, to: d.to }));
+    const promises = modules.map(m =>
+      fetch("http://127.0.0.1:8000/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ modules, dependencies: deps, module_id: m.id })
+      }).then(r => r.ok ? r.json() : null).catch(() => null)
+    );
+    const results = await Promise.all(promises);
+    results.forEach(data => {
+      if (data && data.module_id) {
+        moduleImpactCache[data.module_id] = data.impact_radius;
+      }
+    });
+  } catch (e) {
+    // API not available, use default radius 0
+  }
+}
+
+function getImpactRadius(moduleId) {
+  if (moduleImpactCache[moduleId] !== undefined) {
+    return moduleImpactCache[moduleId];
+  }
+  return 0;
+}
+
+function getNodeColor(moduleId, radius) {
+  if (faultModules.has(moduleId)) return "#dc2626"; // bright red for faulted
+  return COLOR_MAP[getColor(radius)];
+}
+
+function buildGraph() {
+  const nodes = graphData.modules.map(m => {
+    const radius = getImpactRadius(m.id);
+    return {
+      id: m.id,
+      name: m.name,
+      category: m.category,
+      radius,
+      color: getNodeColor(m.id, radius)
+    };
+  });
+
+  const links = graphData.dependencies.map(d => ({
+    source: d.from,
+    target: d.to
+  }));
+
+  return { nodes, links };
+}
+
+function renderGraph() {
+  const container_el = document.getElementById("graph-container");
+  container_el.innerHTML = "";
+
+  const width = container_el.clientWidth;
+  const height = container_el.clientHeight;
+
+  svg = d3.select(container_el).append("svg")
+    .attr("width", width)
+    .attr("height", height);
+
+  const defs = svg.append("defs");
+  defs.append("marker")
+    .attr("id", "arrowhead")
+    .attr("viewBox", "0 -5 10 10")
+    .attr("refX", 20)
+    .attr("refY", 0)
+    .attr("markerWidth", 6)
+    .attr("markerHeight", 6)
+    .attr("orient", "auto")
+    .append("path")
+    .attr("d", "M0,-5L10,0L0,5")
+    .attr("class", "link-arrow");
+
+  container = svg.append("g");
+
+  const { nodes, links } = buildGraph();
+
+  simulation = d3.forceSimulation(nodes)
+    .force("link", d3.forceLink(links).id(d => d.id).distance(100))
+    .force("charge", d3.forceManyBody().strength(-400))
+    .force("center", d3.forceCenter(width / 2, height / 2))
+    .force("collision", d3.forceCollide().radius(40));
+
+  link = container.append("g")
+    .selectAll("line")
+    .data(links)
+    .join("line")
+    .attr("class", "link")
+    .attr("marker-end", "url(#arrowhead)");
+
+  labelG = container.append("g");
+
+  node = container.append("g")
+    .selectAll("g")
+    .data(nodes)
+    .join("g")
+    .attr("class", "node")
+    .call(d3.drag()
+      .on("start", dragStarted)
+      .on("drag", dragged)
+      .on("end", dragEnded))
+    .on("click", (event, d) => {
+      event.stopPropagation();
+      showModuleDetail(d);
+    });
+
+  node.append("circle")
+    .attr("r", d => 18 + d.radius * 3)
+    .attr("fill", d => d.color)
+    .attr("stroke", "#fff");
+
+  node.append("text")
+    .attr("dy", 4)
+    .text(d => d.name.substring(0, 2));
+
+  simulation.on("tick", ticked);
+
+  svg.on("click", () => closePopup());
+}
+
+function ticked() {
+  link
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+
+  node.attr("transform", d => `translate(${d.x},${d.y})`);
+}
+
+function dragStarted(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x;
+  d.fy = d.y;
+}
+
+function dragged(event, d) {
+  d.fx = event.x;
+  d.fy = event.y;
+}
+
+function dragEnded(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null;
+  d.fy = null;
+  // Mark dragged node as faulted and refresh impact propagation
+  faultModules.add(d.id);
+  renderFaultPanel();
+  refreshImpactAndRender();
+}
+
+async function refreshImpactAndRender() {
+  document.getElementById("status").textContent = "更新影响计算...";
+  await fetchImpactForAllModules();
+  // Re-render graph with updated colors
+  if (graphData) {
+    const { nodes, links } = buildGraph();
+    updateNodeColors(nodes);
+    renderModuleList();
+  }
+  document.getElementById("status").textContent = `已更新 ${Object.keys(moduleImpactCache).length} 个模块影响数据`;
+}
+
+function updateNodeColors(nodes) {
+  if (!node) return;
+  node.each(function(d) {
+    const n = nodes.find(nd => nd.id === d.id);
+    if (n) {
+      d3.select(this).select("circle").attr("fill", n.color);
+    }
+  });
+}
+
+function renderFaultPanel() {
+  const panel = document.getElementById("fault-panel");
+  if (!panel) return;
+  if (faultModules.size === 0) {
+    panel.innerHTML = '<div class="fault-empty">拖拽节点标记故障 / 点击×撤销</div>';
+    return;
+  }
+  const tags = [];
+  faultModules.forEach(id => {
+    const mod = graphData ? graphData.modules.find(m => m.id === id) : null;
+    const name = mod ? mod.name : id;
+    tags.push(`<span class="fault-module-tag">${name}<button class="remove-btn" onclick="removeFault('${id}')">&times;</button></span>`);
+  });
+  panel.innerHTML = tags.join("");
+}
+
+function removeFault(moduleId) {
+  faultModules.delete(moduleId);
+  renderFaultPanel();
+  refreshImpactAndRender();
+}
+
+function renderModuleList() {
+  const list = document.getElementById("module-list");
+  if (!graphData) return;
+  list.innerHTML = "";
+  graphData.modules.forEach(m => {
+    const radius = getImpactRadius(m.id);
+    const color = getColor(radius);
+    const card = document.createElement("div");
+    card.className = "module-card" + (selectedModuleId === m.id ? " selected" : "");
+    card.dataset.id = m.id;
+    card.innerHTML = `
+      <div class="module-card-header">
+        <span class="module-dot" style="background:${COLOR_MAP[color]}"></span>
+        <span class="module-name">${m.name}</span>
+      </div>
+      <div class="module-id">${m.id}</div>
+      <div class="module-meta">
+        <span>影响: ${radius}</span>
+        <span>${m.category}</span>
+      </div>`;
+    card.onclick = () => {
+      selectedModuleId = m.id;
+      document.querySelectorAll(".module-card").forEach(c => c.classList.remove("selected"));
+      card.classList.add("selected");
+      highlightNode(m.id);
+      showModuleDetail({ id: m.id, name: m.name, category: m.category, radius, color });
+    };
+    list.appendChild(card);
+  });
+}
+
+function highlightNode(moduleId) {
+  node.classed("selected-node", d => d.id === moduleId);
+}
+
+function showModuleDetail(d) {
+  const popup = document.getElementById("detail-popup");
+  document.getElementById("popup-title").textContent = d.name;
+  document.getElementById("popup-id").textContent = d.id;
+  document.getElementById("popup-name").textContent = d.name;
+  document.getElementById("popup-category").textContent = d.category;
+  document.getElementById("popup-radius").textContent = d.radius;
+  document.getElementById("popup-risk").textContent = RISK_TEXT[d.color] || "未知";
+  document.getElementById("popup-suggestion").textContent = SUGGESTION_MAP[d.color] || "-";
+  popup.style.display = "block";
+  const rect = document.getElementById("graph-container").getBoundingClientRect();
+  popup.style.left = (rect.left + rect.width / 2 - 110) + "px";
+  popup.style.top = (rect.top + 60) + "px";
+}
+
+function closePopup() {
+  document.getElementById("detail-popup").style.display = "none";
+  node.classed("selected-node", false);
+}
+
+function resetView() {
+  if (simulation) {
+    simulation.alpha(1).restart();
+    const container_el = document.getElementById("graph-container");
+    const width = container_el.clientWidth;
+    const height = container_el.clientHeight;
+    simulation.force("center", d3.forceCenter(width / 2, height / 2));
+  }
+}
+
+function toggleLabels() {
+  showLabels = !showLabels;
+  node.select("text").style("display", showLabels ? "block" : "none");
+}
+
+window.addEventListener("resize", () => {
+  const container_el = document.getElementById("graph-container");
+  const width = container_el.clientWidth;
+  const height = container_el.clientHeight;
+  svg.attr("width", width).attr("height", height);
+  if (simulation) {
+    simulation.force("center", d3.forceCenter(width / 2, height / 2));
+    simulation.alpha(0.3).restart();
+  }
+});
+
+loadGraph();
+
+// 上线顺序面板：拖拽排序
+let orderItems = []; // { id, name, rank, score, can_gray }
+
+function renderOrderPanel() {
+  const list = document.getElementById("order-list");
+  if (!list) return;
+  if (orderItems.length === 0) {
+    list.innerHTML = '<div class="order-empty">加载模块后拖拽排序</div>';
+    return;
+  }
+  list.innerHTML = orderItems.map((item, idx) => {
+    const rankClass = idx === 0 ? "gold" : idx === 1 ? "silver" : idx === 2 ? "bronze" : "";
+    const badgeClass = item.can_gray === "CAN_GRAY" ? "can-gray" : item.can_gray === "MUST_FULL" ? "must-full" : "risky";
+    const badgeText = item.can_gray === "CAN_GRAY" ? "可灰度" : item.can_gray === "MUST_FULL" ? "必须全量" : "需审核";
+    return `<div class="order-item" draggable="true" data-id="${item.id}" data-idx="${idx}">
+      <span class="order-rank ${rankClass}">${idx + 1}</span>
+      <span class="order-name">${item.name}</span>
+      <span class="order-score">${item.score.toFixed(1)}</span>
+      <span class="order-badge ${badgeClass}">${badgeText}</span>
+    </div>`;
+  }).join("");
+
+  // 添加拖拽事件
+  list.querySelectorAll(".order-item").forEach(el => {
+    el.addEventListener("dragstart", onOrderDragStart);
+    el.addEventListener("dragover", onOrderDragOver);
+    el.addEventListener("dragleave", onOrderDragLeave);
+    el.addEventListener("drop", onOrderDrop);
+    el.addEventListener("dragend", onOrderDragEnd);
+  });
+}
+
+function onOrderDragStart(e) {
+  e.target.classList.add("dragging");
+  e.dataTransfer.setData("text/plain", e.target.dataset.idx);
+  e.dataTransfer.effectAllowed = "move";
+}
+
+function onOrderDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  const el = e.target.closest(".order-item");
+  if (el && !el.classList.contains("dragging")) {
+    el.classList.add("drag-over");
+  }
+}
+
+function onOrderDragLeave(e) {
+  const el = e.target.closest(".order-item");
+  if (el) el.classList.remove("drag-over");
+}
+
+function onOrderDrop(e) {
+  e.preventDefault();
+  const el = e.target.closest(".order-item");
+  if (!el) return;
+  el.classList.remove("drag-over");
+  const fromIdx = parseInt(e.dataTransfer.getData("text/plain"));
+  const toIdx = parseInt(el.dataset.idx);
+  if (fromIdx === toIdx) return;
+  //重新排序
+  const [moved] = orderItems.splice(fromIdx, 1);
+  orderItems.splice(toIdx, 0, moved);
+  renderOrderPanel();
+  //重新计算推荐
+  fetchRecommendPath();
+}
+
+function onOrderDragEnd(e) {
+  document.querySelectorAll(".order-item").forEach(el => {
+    el.classList.remove("dragging");
+    el.classList.remove("drag-over");
+  });
+}
+
+async function fetchRecommendPath() {
+  if (!graphData) return;
+  document.getElementById("status").textContent = "计算推荐路径...";
+  try {
+    const modules = graphData.modules;
+    const deps = graphData.dependencies.map(d => ({ from: d.from, to: d.to }));
+    const resp = await fetch("http://127.0.0.1:8000/recommend-path", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modules, dependencies: deps })
+    });
+    if (!resp.ok) throw new Error("推荐接口失败");
+    const data = await resp.json();
+    if (data.recommended_order) {
+      orderItems = data.recommended_order.map(item => {
+        const mod = graphData.modules.find(m => m.id === item.module_id);
+        return {
+          id: item.module_id,
+          name: mod ? mod.name : item.module_id,
+          rank: item.rank,
+          score: item.score,
+          can_gray: item.can_gray
+        };
+      });
+    }
+    renderOrderPanel();
+    renderHeatmapPanel(data.recommended_order || []);
+    document.getElementById("status").textContent = `推荐路径已更新 (${orderItems.length} 个模块)`;
+  } catch (e) {
+    // API不可用时用本地计算
+    computeLocalRecommend();
+    document.getElementById("status").textContent = "使用本地推荐计算";
+  }
+}
+
+function computeLocalRecommend() {
+  if (!graphData) return;
+  const modules = graphData.modules;
+  const cached = modules.map(m => {
+    const radius = moduleImpactCache[m.id] || 0;
+    const color = getColor(radius);
+    const canGray = color === "green" ? "CAN_GRAY" : color === "yellow" ? "RISKY" : "MUST_FULL";
+    return { id: m.id, name: m.name, radius, color, can_gray: canGray, score: Math.max(0, 10 - radius * 2) };
+  });
+  // 按影响半径升序排序
+  cached.sort((a, b) => a.radius - b.radius);
+  orderItems = cached.map((item, idx) => ({
+    id: item.id, name: item.name, rank: idx + 1, score: item.score, can_gray: item.can_gray
+  }));
+  renderOrderPanel();
+  renderHeatmapPanel(orderItems);
+}
+
+function renderHeatmapPanel(recommendedOrder) {
+  const container = document.getElementById("heatmap-content");
+  if (!container || !graphData) return;
+  if (!recommendedOrder || recommendedOrder.length === 0) {
+    container.innerHTML = '<div class="order-empty">无数据</div>';
+    return;
+  }
+  const maxRadius = Math.max(...recommendedOrder.map(item => moduleImpactCache[item.module_id] || 0), 1);
+  container.innerHTML = recommendedOrder.map(item => {
+    const mod = graphData.modules.find(m => m.id === item.module_id);
+    const radius = moduleImpactCache[item.module_id] || 0;
+    const color = COLOR_MAP[getColor(radius)];
+    const pct = maxRadius > 0 ? (radius / maxRadius * 100).toFixed(1) : 0;
+    const suggestion = SUGGESTION_MAP[getColor(radius)] || "-";
+    return `<div class="heatmap-row">
+      <span class="heatmap-name" title="${mod ? mod.name : item.module_id}">${mod ? mod.name : item.module_id}</span>
+      <div class="heatmap-bar-wrap"><div class="heatmap-bar" style="width:${pct}%;background:${color};"></div></div>
+      <span class="heatmap-radius">${radius}</span>
+      <span class="heatmap-suggestion">${suggestion}</span>
+    </div>`;
+  }).join("");
+}
+
+//初始化时加载推荐
+async function initOrderPanel() {
+  await fetchImpactForAllModules();
+  await fetchRecommendPath();
+}
+
+// 导出HTML报告
+function exportHTMLReport() {
+  if (!graphData) {
+    alert("请先加载模块图数据");
+    return;
+  }
+  const timestamp = new Date().toLocaleString("zh-CN");
+  const svgEl = document.querySelector("#graph-container svg");
+  const svgSnapshot = svgEl ? svgEl.outerHTML : "";
+
+  // 热力图HTML
+  const heatmapRows = [];
+  if (orderItems.length > 0) {
+    const maxRadius = Math.max(...orderItems.map(item => moduleImpactCache[item.id] || 0), 1);
+    orderItems.forEach((item, idx) => {
+      const mod = graphData.modules.find(m => m.id === item.id);
+      const radius = moduleImpactCache[item.id] || 0;
+      const color = COLOR_MAP[getColor(radius)];
+      const pct = maxRadius > 0 ? (radius / maxRadius * 100).toFixed(1) : 0;
+      const suggestion = SUGGESTION_MAP[getColor(radius)] || "-";
+      heatmapRows.push(`<tr><td>${idx + 1}</td><td>${mod ? mod.name : item.id}</td><td>${radius}</td><td style="color:${color}">${getColor(radius) === "green" ? "低" : getColor(radius) === "yellow" ? "中" : "高"}</td><td>${suggestion}</td></tr>`);
+    });
+  } else {
+    graphData.modules.forEach((m, idx) => {
+      const radius = moduleImpactCache[m.id] || 0;
+      const color = COLOR_MAP[getColor(radius)];
+      const suggestion = SUGGESTION_MAP[getColor(radius)] || "-";
+      heatmapRows.push(`<tr><td>${idx + 1}</td><td>${m.name}</td><td>${radius}</td><td style="color:${color}">${getColor(radius) === "green" ? "低" : getColor(radius) === "yellow" ? "中" : "高"}</td><td>${suggestion}</td></tr>`);
+    });
+  }
+
+  // 故障模块
+  const faultList = faultModules.size > 0
+    ? Array.from(faultModules).map(id => {
+        const mod = graphData.modules.find(m => m.id === id);
+        return mod ? mod.name : id;
+      }).join("、")
+    : "无";
+
+  const reportHTML = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>HIS升级沙盘推演报告</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f9f9f9; color: #222; padding: 30px; }
+h1 { font-size: 1.5rem; text-align: center; margin-bottom: 8px; }
+.timestamp { text-align: center; color: #666; font-size: 0.85rem; margin-bottom: 24px; }
+.section { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+.section h2 { font-size: 1rem; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 12px; color: #333; }
+.graph-svg { width: 100%; max-width: 800px; display: block; margin: 0 auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #f5f5f5; font-weight: 600; }
+tr:nth-child(even) { background: #fafafa; }
+.footer { text-align: center; font-size: 0.75rem; color: #999; margin-top: 30px; padding-top: 12px; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+<h1>HIS升级沙盘推演报告</h1>
+<p class="timestamp">生成时间：${timestamp}</p>
+
+<div class="section">
+  <h2>推演参数</h2>
+  <table>
+    <tr><th>项目</th><th>值</th></tr>
+    <tr><td>模块总数</td><td>${graphData.modules.length}</td></tr>
+    <tr><td>依赖关系数</td><td>${graphData.dependencies.length}</td></tr>
+    <tr><td>标记故障模块</td><td>${faultList}</td></tr>
+  </table>
+</div>
+
+<div class="section">
+  <h2>模块依赖图</h2>
+  <div class="graph-svg">${svgSnapshot}</div>
+</div>
+
+<div class="section">
+  <h2>影响半径热力图</h2>
+  <table>
+    <thead><tr><th>#</th><th>模块名称</th><th>影响半径</th><th>风险</th><th>上线建议</th></tr></thead>
+    <tbody>${heatmapRows.join("")}</tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h2>推荐上线顺序</h2>
+  <table>
+    <thead><tr><th>顺序</th><th>模块名称</th><th>优先度评分</th><th>上线方式</th></tr></thead>
+    <tbody>
+${orderItems.map((item, idx) => {
+  const mod = graphData.modules.find(m => m.id === item.id);
+  const canGrayText = item.can_gray === "CAN_GRAY" ? "可灰度发布" : item.can_gray === "MUST_FULL" ? "必须全量" : "需人工审核";
+  return `<tr><td>${idx + 1}</td><td>${mod ? mod.name : item.id}</td><td>${item.score.toFixed(1)}</td><td>${canGrayText}</td></tr>`;
+}).join("")}
+    </tbody>
+  </table>
+</div>
+
+<div class="footer">HIS升级沙盘推演模拟器 · 自动生成</div>
+</body>
+</html>`;
+
+  const blob = new Blob([reportHTML], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `his-upgrade-report-${new Date().toISOString().slice(0, 10)}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// 导出JSON格式（供机器读取）
+function exportJSON() {
+  if (!graphData) {
+    alert("请先加载模块图数据");
+    return;
+  }
+  const timestamp = new Date().toISOString();
+  const exportData = {
+    generated_at: timestamp,
+    modules: graphData.modules.map(m => ({
+      id: m.id,
+      name: m.name,
+      category: m.category,
+      impact_radius: moduleImpactCache[m.id] || 0,
+      risk_level: getColor(moduleImpactCache[m.id] || 0)
+    })),
+    dependencies: graphData.dependencies,
+    fault_modules: Array.from(faultModules),
+    recommended_order: orderItems.map((item, idx) => ({
+      rank: idx + 1,
+      module_id: item.id,
+      module_name: (graphData.modules.find(m => m.id === item.id) || {}).name || item.id,
+      score: item.score,
+      can_gray: item.can_gray
+    })),
+    heatmap: orderItems.map(item => ({
+      module_id: item.id,
+      module_name: (graphData.modules.find(m => m.id === item.id) || {}).name || item.id,
+      impact_radius: moduleImpactCache[item.id] || 0,
+      risk_level: getColor(moduleImpactCache[item.id] || 0),
+      suggestion: SUGGESTION_MAP[getColor(moduleImpactCache[item.id] || 0)] || "-"
+    }))
+  };
+
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `his-upgrade-report-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// 覆写 loadGraph，在加载完成后初始化顺序面板
+const originalLoadGraph = loadGraph;
+loadGraph = async function() {
+  await originalLoadGraph();
+  if (graphData) {
+    await initOrderPanel();
+  }
+};
+</script>
+</body>
+</html>

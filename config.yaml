@@ -1,0 +1,24 @@
+impact_thresholds:
+  green: 0-1
+  yellow: 2-3
+  red: "4+"
+
+default_module_categories:
+  -挂号
+  - 收费
+  - 医嘱
+  - 药房
+  - 检验
+  - 影像
+  - 医保
+  - 电子病历
+  - 手术麻醉
+  - ICU
+  - 输血
+  - 病案
+
+propagation_timeout_ms: 5000
+
+output_formats:
+  - json
+  - html

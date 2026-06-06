@@ -1,0 +1,37 @@
+{
+  "modules": [
+    {"id": "registration", "name": "挂号", "category": "outpatient"},
+    {"id": "triage", "name": "分诊", "category": "outpatient"},
+    {"id": "consultation", "name": "门诊接诊", "category": "clinical"},
+    {"id": "prescription", "name": "处方开立", "category": "clinical"},
+    {"id": "pharmacy", "name": "药房管理", "category": "pharmacy"},
+    {"id": "lab", "name": "检验管理", "category": "clinical"},
+    {"id": "imaging", "name": "影像检查", "category": "clinical"},
+    {"id": "billing", "name": "计费", "category": "financial"},
+    {"id": "emr", "name": "电子病历", "category": "clinical"},
+    {"id": "surgery", "name": "手术麻醉", "category": "clinical"},
+    {"id": "icu", "name": "重症ICU", "category": "clinical"},
+    {"id": "blood", "name": "输血管理", "category": "clinical"},
+    {"id": "medical_record", "name": "病案管理", "category": "administrative"},
+    {"id": "insurance", "name": "医保结算", "category": "financial"}
+  ],
+  "dependencies": [
+    {"from": "registration", "to": "triage"},
+    {"from": "triage", "to": "consultation"},
+    {"from": "consultation", "to": "prescription"},
+    {"from": "prescription", "to": "pharmacy"},
+    {"from": "consultation", "to": "lab"},
+    {"from": "consultation", "to": "imaging"},
+    {"from": "prescription", "to": "billing"},
+    {"from": "lab", "to": "billing"},
+    {"from": "imaging", "to": "billing"},
+    {"from": "consultation", "to": "emr"},
+    {"from": "surgery", "to": "emr"},
+    {"from": "icu", "to": "emr"},
+    {"from": "blood", "to": "emr"},
+    {"from": "emr", "to": "medical_record"},
+    {"from": "billing", "to": "insurance"},
+    {"from": "surgery", "to": "icu"},
+    {"from": "icu", "to": "blood"}
+  ]
+}
